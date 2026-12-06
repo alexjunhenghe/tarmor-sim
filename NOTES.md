@@ -131,6 +131,44 @@ error into the loading overlay (and `console.error`) instead of hanging on
 unavailable, e.g. `file://`) and never blocks boot. **If three.js is ever
 re-vendored, update the hash in `index.html` with
 `sha256sum vendor/three.module.js`.**
+## Hitbox fixes R-10/R-11 (Dec 6, 2026)
+
+`docs/adversarial-review-2026-12-06.md` P1s R-10/R-11; evidence in
+`docs/hitbox-fix-2026-12-06/` (before/after canvas screenshots + R-11 JSON).
+Sim math untouched.
+
+- **R-11 — Collider `center` was not passed through the coordinate
+  convention.** `buildHitboxes` set the mesh position to the raw `center`;
+  the original bundle's `Qn` applies the convention transform
+  (`o.position.set(...t.pos(...i.center))`). Under convention B the error
+  was 2|cz|: `Left/RightSideChestDown` off by 0.161 m (protruding ~33 px
+  past the torso silhouette in the front view), thighs by 0.020 m. Now
+  `mesh.position.set(...this.conv.pos(col.center))`; re-measured live on
+  all 45 meshes: max error 0.000 m. The grey box jutting out of the torso's
+  right side in the front view is gone.
+- **R-10 — No depth peeling: the back plate painted over the front stack.**
+  Hitboxes were one transparent pass (`opacity 0.42, depthWrite: false,
+  depthTest: false` when occlusion was off), drawing in file order, so
+  overlapping plates stacked to near-opaque and hid the arms. Implemented
+  the original's pipeline per SPEC §7.5 (ported from the bundle): a
+  separate hitbox scene with its own lights; hitbox materials now
+  non-transparent, `opacity 0.42, depthWrite: true, NoBlending`, patched
+  with the peel discard (`onBeforeCompile`: in passes after the first,
+  discard fragments at/behind the previous pass's depth); 3 peel render
+  targets with depth textures, composited back-to-front by a full-screen
+  quad; model-depth pre-pass (camera layer 1 + depth-only override) when
+  "Model occludes hitboxes" is on, with the composite discarding hitbox
+  pixels at/behind model depth. Trajectories moved into the hitbox scene
+  (as in the original) so they render into the peel passes. The occlusion
+  toggle no longer flips `depthTest`; `updateVisibility` only tracks
+  visibility/opacity. Measured on the default view (Altyn+Slick,
+  canvas-local rects): back-plate rect mean red 156.4 → 115.1, strongly-red
+  pixels 37.7% → 20.0%; arms now composite over the plates (front view
+  shows the forearm "red gap" over the chest plate). Occlusion-on still
+  correct (model crisp, plate only where it protrudes). Regression:
+  boot with zero page errors, preset equips, click-to-shoot HP 440 →
+  391.1 with a trajectory line, ammo modal opens/closes, mobile 390×844
+  same checks pass.
 
 ## Known caveats / deliberate differences
 

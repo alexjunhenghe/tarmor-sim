@@ -1,6 +1,8 @@
 // Three.js viewport: model + hitbox meshes, color-by modes, raycasting,
-// trajectories, hit labels, camera presets. (Rendering simplified vs the spec:
-// single transparent pass instead of depth peeling; no logo backdrop.)
+// trajectories, hit labels, camera presets. Hitboxes render through the
+// depth-peeling pipeline of SPEC §7.5 (separate hitbox scene, 3 peel passes,
+// back-to-front composite) so overlapping transparent hitboxes composite in
+// correct per-fragment depth order.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -41,13 +43,66 @@ export class Viewer {
     const d3 = new THREE.DirectionalLight(0xFFF2DF, 2); d3.position.set(-2.5, 0.5, 2.5); this.scene.add(d3);
     this.scene.add(new THREE.GridHelper(4, 16, 0x242424, 0x1B1B1B));
 
-    this.root = new THREE.Group();          // assembly: model + hitboxes
+    this.root = new THREE.Group();          // assembly: model (hitboxes live in hitScene)
     this.scene.add(this.root);
     this.modelGroup = new THREE.Group();
+    this.root.add(this.modelGroup);
     this.hitGroup = new THREE.Group();
-    this.root.add(this.modelGroup, this.hitGroup);
+    // Hitbox scene (depth peeling, SPEC §7.5): own lights and its own root
+    // mirroring the main root's recentering offset. Trajectories live here too,
+    // as in the original, so they render into the peel passes.
+    this.hitScene = new THREE.Scene();
+    this.hitRoot = new THREE.Group();
+    this.hitScene.add(this.hitRoot);
+    this.hitRoot.add(this.hitGroup);
+    const hh = new THREE.HemisphereLight(0xDFE6F0, 0x20242C, 1.1);
+    this.hitScene.add(hh);
+    const hd1 = new THREE.DirectionalLight(0xFFFFFF, 2.2); hd1.position.set(2, 3, 2); this.hitScene.add(hd1);
+    const hd2 = new THREE.DirectionalLight(0x7FB4E8, 0.9); hd2.position.set(-2, 2, -2); this.hitScene.add(hd2);
+    const hd3 = new THREE.DirectionalLight(0xFFF2DF, 2); hd3.position.set(-2.5, 0.5, 2.5); this.hitScene.add(hd3);
     this.trajGroup = new THREE.Group();
-    this.scene.add(this.trajGroup);
+    this.hitScene.add(this.trajGroup);
+
+    // ---- depth peeling state (SPEC §7.5) ----
+    this.renderer.autoClear = false;
+    this.peelUniforms = {
+      uPrevDepth: { value: null },
+      uPeel: { value: 0 },
+      uResolution: { value: new THREE.Vector2(1, 1) },
+    };
+    this.blankTex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
+    this.blankTex.needsUpdate = true;
+    this.peelUniforms.uPrevDepth.value = this.blankTex;
+    this.peelTargets = [];
+    this.modelDepthTarget = null;
+    this.depthOnlyMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, colorWrite: false });
+    this.compositeScene = new THREE.Scene();
+    this.compositeCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    this.compositeMat = new THREE.ShaderMaterial({
+      uniforms: {
+        tLayer: { value: null },
+        tLayerDepth: { value: this.blankTex },
+        tModelDepth: { value: this.blankTex },
+        uModelOcclusion: { value: false },
+      },
+      vertexShader: 'varying vec2 vUv;\n void main() {\n vUv = uv;\n gl_Position = vec4(position.xy, 0.0, 1.0);\n }\n',
+      fragmentShader: `
+    uniform sampler2D tLayer;
+    uniform sampler2D tLayerDepth;
+    uniform sampler2D tModelDepth;
+    uniform bool uModelOcclusion;
+    varying vec2 vUv;
+    void main() {
+      vec4 layer = texture2D(tLayer, vUv);
+      if (uModelOcclusion && layer.a > 0.0 &&
+          texture2D(tLayerDepth, vUv).r >= texture2D(tModelDepth, vUv).r) discard;
+      gl_FragColor = layer;
+    }
+`,
+      depthTest: false, depthWrite: false, transparent: true, blending: THREE.NormalBlending,
+    });
+    this.compositeScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.compositeMat));
+    this.anyHitVisible = false;
 
     this.meshes = [];          // hitbox meshes
     this.meshByName = new Map();
@@ -74,18 +129,95 @@ export class Viewer {
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    const db = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    this.peelUniforms.uResolution.value.copy(db);
+    this.ensurePeelTargets(db.x, db.y);
+  }
+
+  makePeelTarget(w, h) {
+    const dt = new THREE.DepthTexture(w, h);
+    dt.type = THREE.UnsignedIntType;
+    return new THREE.WebGLRenderTarget(w, h, {
+      depthBuffer: true, depthTexture: dt, format: THREE.RGBAFormat, type: THREE.UnsignedByteType,
+    });
+  }
+
+  ensurePeelTargets(w, h) {
+    if (w < 1 || h < 1) return;
+    if (!this.peelTargets.length) {
+      for (let i = 0; i < 3; i++) this.peelTargets.push(this.makePeelTarget(w, h));
+      return;
+    }
+    const resizeTarget = (t) => {
+      t.setSize(w, h);
+      t.depthTexture.image.width = w;
+      t.depthTexture.image.height = h;
+    };
+    for (const t of this.peelTargets) resizeTarget(t);
+    if (this.modelDepthTarget) resizeTarget(this.modelDepthTarget);
   }
 
   animate() {
     this.raf = requestAnimationFrame(this.animate);
     this.controls.update();
-    this.renderer.render(this.scene, this.camera);
+    this.renderFrame();
     if (this.onLabelReproject) for (const l of this.labels) this.onLabelReproject(l);
+  }
+
+  // Main render + depth-peeling composite (SPEC §7.5). autoClear is off;
+  // every pass clears its own target explicitly.
+  renderFrame() {
+    const r = this.renderer;
+    r.setRenderTarget(null);
+    r.clear();
+    r.render(this.scene, this.camera);
+    if (!this.peelTargets.length || !this.anyHitVisible) return;
+    const occ = this.opts.modelOcclusion && this.opts.showModel && this.opts.opModel > 0 && this.opts.showHit;
+    if (occ) this.renderModelDepth();
+    for (let i = 0; i < 3; i++) {
+      this.peelUniforms.uPeel.value = i === 0 ? 0 : 1;
+      this.peelUniforms.uPrevDepth.value = i === 0 ? this.blankTex : this.peelTargets[i - 1].depthTexture;
+      r.setRenderTarget(this.peelTargets[i]);
+      r.clear();
+      r.render(this.hitScene, this.camera);
+    }
+    r.setRenderTarget(null);
+    this.compositeMat.uniforms.uModelOcclusion.value = occ;
+    this.compositeMat.uniforms.tModelDepth.value = occ ? this.modelDepthTarget.depthTexture : this.blankTex;
+    for (let i = 2; i >= 0; i--) {
+      this.compositeMat.uniforms.tLayer.value = this.peelTargets[i].texture;
+      this.compositeMat.uniforms.tLayerDepth.value = this.peelTargets[i].depthTexture;
+      r.render(this.compositeScene, this.compositeCamera);
+    }
+  }
+
+  // Depth pre-pass: model alone (camera restricted to layer 1, depth-only
+  // override material) into the model depth target, for the occlusion discard.
+  renderModelDepth() {
+    const r = this.renderer;
+    if (!this.modelDepthTarget) {
+      const db = r.getDrawingBufferSize(new THREE.Vector2());
+      this.modelDepthTarget = this.makePeelTarget(Math.max(1, db.x), Math.max(1, db.y));
+    }
+    const cam = this.camera;
+    const savedMask = cam.layers.mask;
+    const savedOverride = this.scene.overrideMaterial;
+    cam.layers.set(1);
+    this.scene.overrideMaterial = this.depthOnlyMaterial;
+    r.setRenderTarget(this.modelDepthTarget);
+    r.clearDepth();
+    r.render(this.scene, cam);
+    this.scene.overrideMaterial = savedOverride;
+    cam.layers.mask = savedMask;
   }
 
   dispose() {
     cancelAnimationFrame(this.raf);
     this.resizeObserver.disconnect();
+    for (const t of this.peelTargets) t.dispose();
+    this.modelDepthTarget?.dispose();
+    this.blankTex.dispose();
+    this.compositeScene.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
     this.renderer.dispose();
   }
 
@@ -131,10 +263,15 @@ export class Viewer {
     const hbCenter = hbBox.getCenter(new THREE.Vector3());
     const dx = this.modelCenter.x - hbCenter.x, dz = this.modelCenter.z - hbCenter.z;
     if (Math.hypot(dx, dz) > 0.4) this.hitGroup.position.x += dx, this.hitGroup.position.z += dz;
-    // recenter union bbox: x=0, z=0, min y=0
+    // recenter union bbox: x=0, z=0, min y=0. Model and hitboxes share the
+    // offset so their relative placement is unchanged.
     const union = new THREE.Box3().setFromObject(this.root);
+    union.union(new THREE.Box3().setFromObject(this.hitRoot));
     const uc = union.getCenter(new THREE.Vector3());
     this.root.position.set(-uc.x, -union.min.y, -uc.z);
+    this.hitRoot.position.copy(this.root.position);
+    this.root.updateMatrixWorld(true);
+    this.hitRoot.updateMatrixWorld(true);
     const size = union.getSize(new THREE.Vector3());
     this.size = size;
     const target = new THREE.Vector3(0, size.y * 0.55, 0);
@@ -172,10 +309,16 @@ export class Viewer {
       }
       const mat = new THREE.MeshStandardMaterial({
         color: UNPROTECTED_COLOR, roughness: 0.9, metalness: 0,
-        transparent: true, opacity: this.opts.opHit, depthWrite: false,
+        transparent: false, opacity: this.opts.opHit, depthWrite: true, blending: THREE.NoBlending,
       });
+      this.patchPeel(mat);
       const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set(col.center[0], col.center[1], col.center[2]);
+      // R-11: the collider center goes through the same coordinate convention
+      // as the position (original bundle Qn) — raw center was off by 2|cz|.
+      if (col.center) {
+        const cp = this.conv.pos(col.center);
+        mesh.position.set(cp[0], cp[1], cp[2]);
+      }
       const isPlate = !!col.armorPlateType || /^Plate_/.test(col.name);
       const isChild = col.colliderType === 'child';
       let parentPlate = null;
@@ -208,6 +351,23 @@ export class Viewer {
         ud.colliderForSim = ud.collider;
       }
     }
+  }
+
+  // Depth-peel patch (SPEC §7.5, original bundle tn()): in peel passes after
+  // the first, discard fragments at or behind the previous pass's depth.
+  patchPeel(mat) {
+    const P = this.peelUniforms;
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uPrevDepth = P.uPrevDepth;
+      shader.uniforms.uPeel = P.uPeel;
+      shader.uniforms.uResolution = P.uResolution;
+      const src = shader.fragmentShader;
+      if (!src.includes('void main() {\n')) {
+        console.error('peel patch: fragment shader has no void main() hook');
+        return;
+      }
+      shader.fragmentShader = 'uniform sampler2D uPrevDepth;\n\nuniform float uPeel;\n\nuniform vec2 uResolution;\n\n' + src.replace('void main() {\n', 'void main() {\n\n\tif (uPeel > 0.5) {\n\n\t\tvec2 peelUv = gl_FragCoord.xy / uResolution;\n\n\t\tfloat prev = texture2D(uPrevDepth, peelUv).r;\n\n\t\tif (gl_FragCoord.z <= prev + 1e-6) discard;\n\n\t}\n');
+    };
   }
 
   // ---- armor derivation ----
@@ -280,6 +440,7 @@ export class Viewer {
   }
 
   updateVisibility() {
+    let anyVisible = false;
     for (const mesh of this.meshes) {
       const ud = mesh.userData;
       let vis = this.opts.showHit;
@@ -290,8 +451,9 @@ export class Viewer {
       }
       mesh.visible = vis;
       mesh.material.opacity = this.opts.opHit;
-      mesh.material.depthTest = !this.opts.modelOcclusion ? false : true;
+      if (vis) anyVisible = true;
     }
+    this.anyHitVisible = anyVisible;
     this.modelGroup.visible = this.opts.showModel;
     for (const m of this.modelMaterials) {
       m.transparent = this.opts.opModel < 0.999;

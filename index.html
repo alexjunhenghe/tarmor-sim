@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22><rect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%232E6FD8%22/><text x=%228%22 y=%2212%22 font-size=%2211%22 text-anchor=%22middle%22 fill=%22white%22 font-family=%22sans-serif%22 font-weight=%22bold%22>T</text></svg>">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tarmor Sim — Tarkov armor penetration simulator</title>
+  <meta name="description" content="Escape from Tarkov armor penetration simulator: equip armor, pick ammo, click the 3D model and see exactly how each shot resolves.">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="importmap">
+  { "imports": {
+    "three": "./vendor/three.module.js",
+    "three/addons/": "./vendor/"
+  } }
+  </script>
+</head>
+<body>
+
+<svg style="display:none" aria-hidden="true">
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-crosshair" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16.5 16.5L21 21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-repair" viewBox="0 0 24 24"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.6 10.6l6.8-4.2M8.6 13.4l6.8 4.2" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M3 4v5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-heal" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1" fill="currentColor"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 11V7a4 4 0 0 1 8 0v4" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M2.5 12h19M12 2.5c2.6 2.7 4 6.3 4 9.5s-1.4 6.8-4 9.5c-2.6-2.7-4-6.3-4-9.5s1.4-6.8 4-9.5z" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+</svg>
+
+<header class="topbar">
+  <div class="brand">
+    <h1 class="brand-name">Tarmor Sim</h1>
+    <span class="brand-sub">Armor penetration simulator</span>
+  </div>
+  <div class="topbar-right">
+    <span class="lang-wrap" title="Language">
+      <svg class="ic"><use href="#i-globe"/></svg>
+      <select class="lang" id="langSel" aria-label="Language">
+        <option value="cs">Čeština</option><option value="de">Deutsch</option>
+        <option value="en" selected>English</option><option value="es">Español</option>
+        <option value="fr">Français</option><option value="hu">Magyar</option>
+        <option value="id">Indonesia</option><option value="it">Italiano</option>
+        <option value="ja">日本語</option><option value="ko">한국어</option>
+        <option value="pl">Polski</option><option value="pt">Português</option>
+        <option value="ro">Română</option><option value="ru">Русский</option>
+        <option value="sk">Slovenčina</option><option value="th">ไทย</option>
+        <option value="tr">Türkçe</option><option value="vn">Tiếng Việt</option>
+        <option value="zh">中文</option>
+      </select>
+    </span>
+    <button class="btn btn-icon" id="btnShare" title="Copy share link"><svg class="ic"><use href="#i-share"/></svg></button>
+    <button class="btn btn-icon" id="btnSettings" title="Settings"><svg class="ic"><use href="#i-gear"/></svg></button>
+    <button class="btn btn-icon" id="btnHelp" title="Help"><svg class="ic"><use href="#i-info"/></svg></button>
+  </div>
+</header>
+
+<main class="app">
+
+  <!-- Loadout -->
+  <aside class="pane" id="pane-loadout">
+    <div class="pane-head">
+      <h2>Loadout</h2>
+      <div class="acts">
+        <button class="btn btn-sm" id="btnRepair" title="Repair all"><svg class="ic"><use href="#i-repair"/></svg><span class="label">Repair</span></button>
+        <button class="btn btn-sm" id="btnClear" title="Clear loadout"><svg class="ic"><use href="#i-trash"/></svg></button>
+      </div>
+    </div>
+    <div class="pane-body">
+      <div id="loadoutStart"></div>
+      <div class="slots" id="slots"></div>
+      <div id="loadoutWarn"></div>
+      <div id="equipCards"></div>
+      <div id="presetRow"></div>
+    </div>
+  </aside>
+
+  <!-- 3D viewport -->
+  <section class="viewport" id="viewport">
+    <div class="canvas-host" id="canvasHost"></div>
+
+    <div class="vp-toolbar">
+      <button class="btn" id="btnPenProbe" aria-pressed="false" title="Show penetration chance on hover"><svg class="ic"><use href="#i-target"/></svg><span class="label">Pen chance</span></button>
+      <span class="vp-spacer"></span>
+      <button class="btn" id="btnResetAll" title="Reset test"><svg class="ic"><use href="#i-reset"/></svg><span class="label">Reset test</span></button>
+      <button class="btn" id="btnViewPop" aria-expanded="false" aria-controls="vpViewPop"><svg class="ic"><use href="#i-gear"/></svg><span class="label">View</span></button>
+    </div>
+
+    <div class="vp-pop" id="vpViewPop" hidden>
+      <label class="switch"><input type="checkbox" id="tglModel" checked><i></i><span>Model</span></label>
+      <label class="switch"><input type="checkbox" id="tglHit" checked><i></i><span>Hitboxes</span></label>
+      <label class="switch"><input type="checkbox" id="tglPlatesOnly"><i></i><span>Plate hitboxes only</span></label>
+      <label class="switch"><input type="checkbox" id="tglModelOcclusion"><i></i><span>Model occludes hitboxes</span></label>
+      <label class="switch"><input type="checkbox" id="tglRange"><i></i><span>Rangefinder</span></label>
+      <label class="switch"><input type="checkbox" id="tglSteps"><i></i><span>Trajectory steps</span></label>
+      <div class="field"><label>Model opacity</label><input type="range" class="range" id="opModelRange" min="0" max="100" value="100"></div>
+      <div class="field"><label>Hitbox opacity</label><input type="range" class="range" id="opHitRange" min="0" max="100" value="42"></div>
+      <div class="camera-views" role="group" aria-label="Camera">
+        <button class="btn" data-camera="front">Front</button>
+        <button class="btn" data-camera="back">Back</button>
+        <button class="btn" data-camera="left">Left</button>
+        <button class="btn" data-camera="right">Right</button>
+        <button class="btn camera-reset" id="btnResetCam"><svg class="ic"><use href="#i-reset"/></svg><span>Reset camera</span></button>
+      </div>
+    </div>
+
+    <div class="pen-tip" id="penTip" hidden></div>
+    <div class="range-tip" id="rangeTip" hidden></div>
+
+    <div class="vp-hint" id="vpHint">
+      <span id="interactionHint">Click to fire. Right-click or long-press for zone protection. Drag to rotate.</span>
+      <button class="x-btn" id="btnHideHint" aria-label="Dismiss"><svg class="ic"><use href="#i-close"/></svg></button>
+    </div>
+
+    <div class="vp-status">
+      <div class="vp-colorby" role="group" aria-label="Color by">
+        <span id="colorByLabel">Color by</span>
+        <div class="seg">
+          <button class="is-on" data-mode="class">Class</button>
+          <button data-mode="rr">Protection</button>
+          <button data-mode="durability">Durability</button>
+          <button data-mode="parts">Body parts</button>
+        </div>
+      </div>
+      <div class="vp-legend" id="vpLegend"></div>
+      <div class="vp-feedback">
+        <button class="target-ammo" id="btnAmmoOpen"><span>Ammo</span><strong id="targetAmmo">—</strong><span id="targetAmmoStats"></span><svg class="ic"><use href="#i-chevron"/></svg></button>
+        <button class="last-shot" id="lastShot" disabled>
+          <span class="last-shot-text" id="lastShotText" role="status" aria-live="polite">Select a point on the target</span>
+          <svg class="ic"><use href="#i-chevron"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="inspector is-hidden" id="inspector">
+      <div class="card-head">
+        <h3>Zone: <span id="inspZone"></span></h3>
+        <button class="x-btn" id="btnCloseInsp" aria-label="Close inspector"><svg class="ic"><use href="#i-close"/></svg></button>
+      </div>
+      <div class="insp-row"><span class="k">Protects</span><span class="v" id="inspProt">—</span></div>
+      <div class="insp-row"><span class="k">Type</span><span class="v" id="inspType"></span></div>
+      <details>
+        <summary>Technical data</summary>
+        <table class="insp-table" id="inspTable"></table>
+      </details>
+    </div>
+
+    <div class="vp-loading is-hidden" id="vpLoading"><span class="spinner"></span><span>Loading model…</span></div>
+  </section>
+
+  <!-- Shoot pane -->
+  <aside class="pane" id="pane-shoot">
+    <div class="pane-head">
+      <h2>Shooting</h2>
+      <div class="acts">
+        <button class="btn btn-sm" id="btnHeal" title="Heal"><svg class="ic"><use href="#i-heal"/></svg><span class="label">Heal</span></button>
+        <button class="btn btn-sm" id="btnClearTraj" title="Clear log and trajectories"><svg class="ic"><use href="#i-trash"/></svg></button>
+      </div>
+    </div>
+    <div class="pane-body">
+
+      <div class="card health">
+        <h3>Health</h3>
+        <div class="hp-grid">
+          <div class="hp-fig">
+            <svg viewBox="0 0 110 200" aria-hidden="true">
+              <circle data-part="Head" cx="55" cy="20" r="15"/>
+              <rect data-part="Chest" x="32" y="42" width="46" height="38" rx="9"/>
+              <rect data-part="Stomach" x="32" y="82" width="46" height="26" rx="9"/>
+              <rect data-part="RightArm" x="8" y="44" width="18" height="58" rx="9"/>
+              <rect data-part="LeftArm" x="84" y="44" width="18" height="58" rx="9"/>
+              <rect data-part="RightLeg" x="34" y="112" width="19" height="76" rx="9"/>
+              <rect data-part="LeftLeg" x="57" y="112" width="19" height="76" rx="9"/>
+            </svg>
+          </div>
+          <div class="hp-labels" id="hpLabels"></div>
+        </div>
+        <div class="hp-foot"><span>Total</span> <span id="hpTotal"><b class="mono">440</b><span class="dim mono">/440</span></span></div>
+        <div class="dead-banner is-hidden" id="deadBanner">DEAD</div>
+        <details class="hp-editor" id="hpEditor">
+          <summary>Edit max HP</summary>
+          <form id="hpMaxForm">
+            <div class="hp-fields" id="hpFields"></div>
+            <div class="hp-actions">
+              <button class="btn" type="button" id="hpDefaults">Defaults</button>
+              <button class="btn btn-primary" type="submit">Apply</button>
+            </div>
+          </form>
+        </details>
+      </div>
+
+      <div class="card ammo">
+        <h3>Ammo</h3>
+        <button class="ammo-current" id="btnAmmoCurrent">
+          <span class="ammo-icon" id="ammoIcon"></span>
+          <span class="ammo-info">
+            <span class="ammo-name"><span id="ammoName">—</span> <span class="chip" id="ammoCal"></span></span>
+            <span class="ammo-stats">
+              <span class="stat"><span class="k">Penetration</span><span class="row"><span class="bar" id="ammoPenBar"><i style="width:0%"></i></span><span class="v" id="ammoPenV">0</span></span></span>
+              <span class="stat"><span class="k">Damage</span><span class="row"><span class="bar bar-dmg" id="ammoDmgBar"><i style="width:0%"></i></span><span class="v" id="ammoDmgV">0</span></span></span>
+            </span>
+          </span>
+          <svg class="ic"><use href="#i-chevron"/></svg>
+        </button>
+        <div class="ammo-opts">
+          <label class="switch" title="In-game, each round's penetration is rolled within a range. On — penetration is rolled randomly on every shot. Off — the fixed listed value is used."><input type="checkbox" id="randPenChk"><i></i><span>Random penetration</span></label>
+          <div class="field is-hidden" id="dispField">
+            <label>Shotgun spread</label>
+            <input type="range" class="range" id="dispRange" min="0" max="30" value="5">
+          </div>
+        </div>
+        <p class="roll-help" id="rollHelp"></p>
+      </div>
+
+      <div class="card log">
+        <div class="log-head"><h3 style="margin:0">Shots</h3><span class="badge" id="shotCount">0</span></div>
+        <div class="shot-list" id="shotList"></div>
+      </div>
+
+    </div>
+  </aside>
+</main>
+
+<nav class="tabbar">
+  <button class="tab-btn" data-tab="loadout" aria-controls="pane-loadout"><svg class="ic"><use href="#i-gear"/></svg><span>Loadout</span></button>
+  <button class="tab-btn is-on" data-tab="model" aria-controls="viewport"><svg class="ic"><use href="#i-crosshair"/></svg><span>Model</span></button>
+  <button class="tab-btn" data-tab="shoot" aria-controls="pane-shoot"><svg class="ic"><use href="#i-info"/></svg><span>Shooting</span></button>
+</nav>
+
+<!-- Modals -->
+
+<div class="modal" id="modal-shot" hidden>
+  <div class="modal-card is-sm">
+    <div class="modal-head"><h2>Last shot</h2><button class="x-btn" data-close aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button></div>
+    <div class="modal-body" id="lastShotDetails"></div>
+  </div>
+</div>
+
+<div class="modal" id="modal-picker" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="pickTitle"></h2>
+      <input class="input" id="pickSearch" placeholder="Search by name…">
+      <button class="x-btn" data-close aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="modal-filters">
+      <div class="chips" id="pickFilters"></div>
+    </div>
+    <div class="modal-body"><div id="pickBody"></div></div>
+  </div>
+</div>
+
+<div class="modal" id="modal-ammo" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>Ammo</h2>
+      <input class="input" id="ammoSearch" placeholder="Search…">
+      <button class="x-btn" data-close aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="ammo-layout">
+        <label class="cal-select-label"><span>Caliber</span><select class="input" id="ammoCalSelect"></select></label>
+        <div class="cal-list" id="ammoCalList"></div>
+        <div class="ammo-rows-col">
+          <div class="ammo-cols">
+            <span></span><span></span>
+            <span class="k k-sort" data-sort="pen">Penetration</span>
+            <span class="k k-sort" data-sort="dmg">Damage</span>
+            <span class="cls-cells-head">
+              <span class="k k-sort" data-sort="cl1">cl.1</span><span class="k k-sort" data-sort="cl2">cl.2</span><span class="k k-sort" data-sort="cl3">cl.3</span><span class="k k-sort" data-sort="cl4">cl.4</span><span class="k k-sort" data-sort="cl5">cl.5</span><span class="k k-sort" data-sort="cl6">cl.6</span>
+            </span>
+          </div>
+          <div class="ammo-rows" id="ammoRows"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modal-settings" hidden>
+  <div class="modal-card is-sm">
+    <div class="modal-head">
+      <h2>Settings</h2>
+      <button class="x-btn" data-close aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="settings-rows">
+        <div class="row"><label>Interface language</label>
+          <select class="input" id="settingsLangSel"></select>
+        </div>
+        <div class="row"><label>Ballistics step</label>
+          <select class="input" id="settingsTickSel">
+            <option value="0.016666668">1/60 s</option>
+            <option value="0.02">0.02 s</option>
+            <option value="0.0069444446">1/144 s</option>
+            <option value="0.008333334">1/120 s</option>
+          </select>
+        </div>
+        <div class="row"><label>Theme</label>
+          <select class="input" disabled><option>Dark</option></select>
+        </div>
+        <button class="btn btn-danger" id="btnResetData">Reset saved data</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modal-help" hidden>
+  <div class="modal-card is-sm">
+    <div class="modal-head">
+      <h2>Help</h2>
+      <button class="x-btn" data-close aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="modal-body help-body">
+      <div class="about">
+        <p>Clean-room recreation of <a href="https://jbobyh.xyz/tarmor-sim/" target="_blank" rel="noopener">Tarmor Sim</a> by <a href="https://t.me/jbobyh" target="_blank" rel="noopener">jbobyh</a> — same features, same public game data and ballistics math, all code written fresh.</p>
+        <p class="fineprint">Data source: <a href="https://tarkov.dev" target="_blank" rel="noopener">tarkov.dev</a></p>
+        <p class="fineprint">Game content and materials are trademarks and copyrights of Battlestate Games and its licensors. All rights reserved. This project is not official and not affiliated with Battlestate Games.</p>
+        <h3>How it works</h3>
+        <ul>
+          <li><b>Loadout</b> — equip a helmet, face cover, eyewear and body armor. Body armor can take front/back/side plates and soft inserts. Drag the durability slider to wear items down.</li>
+          <li><b>Shoot</b> — pick an ammo, then click the 3D model. Every shot is resolved layer by layer: ricochet, block, penetration, fragmentation and deviation, with durability loss on each layer it touches.</li>
+          <li><b>Pen chance</b> — toggle the probe to see penetration chance for the hovered zone before you shoot.</li>
+          <li><b>Share</b> — the share button copies a link that restores your exact loadout, ammo and HP.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="./app/main.js"></script>
+</body>
+</html>

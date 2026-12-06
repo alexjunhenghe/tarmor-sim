@@ -474,13 +474,21 @@ function wireToolbar() {
   });
   $('btnResetAll').addEventListener('click', () => ctx.resetTest());
   const pop = $('vpViewPop');
+  const closeViewPop = () => {
+    pop.hidden = true;
+    $('btnViewPop').setAttribute('aria-expanded', 'false');
+  };
   $('btnViewPop').addEventListener('click', (e) => {
     e.stopPropagation();
     pop.hidden = !pop.hidden;
     $('btnViewPop').setAttribute('aria-expanded', String(!pop.hidden));
   });
+  $('btnCloseViewPop').addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeViewPop();
+  });
   document.addEventListener('click', (e) => {
-    if (!pop.hidden && !e.target.closest('#vpViewPop') && !e.target.closest('#btnViewPop')) pop.hidden = true;
+    if (!pop.hidden && !e.target.closest('#vpViewPop') && !e.target.closest('#btnViewPop')) closeViewPop();
   });
   const bindToggle = (id, key, apply) => {
     const el2 = $(id);

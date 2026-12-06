@@ -57,7 +57,10 @@ export function wireModals() {
       const insp = $('inspector');
       if (insp && !insp.classList.contains('is-hidden')) insp.classList.add('is-hidden');
       const pop = $('vpViewPop');
-      if (pop && !pop.hidden) pop.hidden = true;
+      if (pop && !pop.hidden) {
+        pop.hidden = true;
+        $('btnViewPop')?.setAttribute('aria-expanded', 'false');
+      }
     }
   });
 }

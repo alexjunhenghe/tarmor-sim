@@ -72,11 +72,16 @@ reused per the original's own data sources, with credit to the original in Help.
 
 ## Known caveats / deliberate differences
 
-- The live site's ammo-picker percentages and a few live-only details
-  (view-panel labels, "Chest 2.0" in the live example) come from a newer
-  build than the extracted bundle; this rebuild implements the bundle's
-  formulas verbatim (see SPEC.md §0.1). The bundle's own worked example
-  (RR 60.4 / wear 7.9 / chest 0.88) reproduces exactly.
+- ~~Caveat (closed Dec 5, 23:27 PST):~~ the original deployed a new build
+  overnight (bundle `index-DE4OwA2V.js` → `index-BzW7A-fG.js`, +502 bytes),
+  but diffing the two bundles shows it is only a re-minified rebuild: same
+  `hn`/`gn` formulas, same `bo` per-class function, same data (manifest
+  byte-identical), same i18n keys, no feature changes. The ammo-picker
+  percentages in this rebuild match the original's code exactly
+  (verified by evaluating `classPenChance`: M855A1 → 100/100/97/94/30/0,
+  M855 → 100/100/96/46/0/0). The 90.4/64.6/30.7/10.2 figures from the
+  earlier live exploration do not match any version of the original's code
+  and were a misread of small screenshot text.
 - Item-details windows are implemented; custom tooltips use native `title`
   attributes; modal focus trap is basic (Escape + backdrop close).
 - Headless-Chromium quirk (verification environment only): the egress proxy
@@ -86,6 +91,44 @@ reused per the original's own data sources, with credit to the original in Help.
   icons load normally.
 - `reference/` (original source extraction + SPEC.md) is excluded from the
   repo via `.gitignore` — it must never be published, per the IP line.
+
+## Fix: mobile View popover unclosable (Dec 5, 2026)
+
+Alex (mobile): "On mobile I can't close the modal" — the View popover stayed
+open with no way to dismiss it.
+
+- Root cause: `.vp-pop` sets `display: flex`, which overrides the UA
+  stylesheet's `[hidden] { display: none }`. So `pop.hidden = true` (View
+  toggle + outside-tap handler in `app/main.js`) did nothing visually. The
+  same bug class had been fixed for `.modal` (`.modal[hidden]`) but `.vp-pop`
+  was missed.
+- Fix: global `[hidden] { display: none !important; }` in `styles.css`
+  (kills the bug class everywhere; `.modal[hidden]` kept). Audit of every
+  other `[hidden]`/`.is-hidden` toggle: `penTip`/`rangeTip` (no display set
+  — fine), modals (already fixed), `hpEditor` (no `hidden` toggle in code),
+  `loadoutStart` (plain container), `.is-hidden` users (inspector,
+  deadBanner, dispField, vpLoading — covered by
+  `.is-hidden { display: none !important; }`). No other overrides found.
+- Added an explicit × close button in the popover header (`#btnCloseViewPop`,
+  wired in `app/main.js` alongside the View toggle, outside-tap, and Escape
+  paths) and `max-height: calc(100dvh - 120px); overflow-y: auto` so the
+  popover fits small screens.
+- Same screenshot, secondary: the "Color by" segmented row was clipped
+  (flex item shrank + `overflow: hidden` cut "Protection" etc.). The seg now
+  scrolls horizontally (`.vp-colorby .seg { overflow-x: auto }`, buttons
+  `flex: none`), so all four modes are reachable on mobile.
+- Same screenshot, secondary: the floating hit-label chips' × buttons were
+  dead — `.hit-label` has `pointer-events: none` (correct: the chip must not
+  block firing) but that also disabled the ×. Now
+  `.hit-label button { pointer-events: auto; }` with a 28px touch target.
+- Verified (Playwright, 390×844 touch, `/tmp/verify-mobile.mjs`): popover
+  closes via View button, via ×, and via outside tap; all four Color-by
+  modes reachable with no viewport overflow; hit chip closes via × and a
+  later canvas tap still fires; ammo picker, item picker, shot details,
+  settings, and help modals each open and close via × and via backdrop tap.
+  25/26 checks passed; the one "failure" is only the known headless-Chromium
+  proxy quirk (external `assets.tarkov.dev` icons fail in that browser —
+  see caveats above; no local 404s, model.glb served 200). Sim math untouched.
 
 ## Live URL
 

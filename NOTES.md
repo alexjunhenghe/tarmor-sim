@@ -230,6 +230,28 @@ open with no way to dismiss it.
   proxy quirk (external `assets.tarkov.dev` icons fail in that browser —
   see caveats above; no local 404s, model.glb served 200). Sim math untouched.
 
+## Ammo vs Armor Matrix (Dec 6, 2026)
+
+- New page `matrix.html` + `app/matrix.js`: one row per ammo (193 icon-ok
+  rounds), columns for name + caliber, Pen, Damage, and pen-chance % vs armor
+  class 1–6 at full durability, color-coded. Percentages come from the sim's
+  own `classPenChance()` in `app/sim.js` — the formula is never reimplemented.
+- Controls: caliber chips (31 calibers), search by name, sort by Pen / Damage
+  / name / best vs class 6 / best vs class 4. Row click (or Enter) opens the
+  simulator with that ammo via `index.html?am=<tpl>`; the sim now honors a
+  standalone `?am=` (validated as an ammo template, applied after saved state,
+  persisted and stripped from the URL — `app/main.js` `restoreState()`).
+- Mobile: table scrolls horizontally with a sticky ammo column; controls fit
+  390px. If the icon CDN is unreachable, the table falls back to all 211 rows
+  with a note instead of going empty.
+- Verified (Playwright, desktop + 390×844 touch, 24/24):
+  193 rows; M855A1 = 100/100/97/94/30/0, M855 = 100/98/92/13/0/0; caliber
+  filter, search, all five sorts; row click/tap opens the sim with M855A1
+  preselected; hand-check still exact (RR 60.4, wear 7.9, plate 50→42.1,
+  chest 0.88). The only console noise is the 18 genuine icon 404s on the
+  CDN (same as the sim's boot preload); zero page errors. Evidence in
+  `docs/matrix-2026-12-06/`.
+
 ## Live URL
 
 https://alexjunhenghe.github.io/tarmor-sim/ (GitHub Pages, repo

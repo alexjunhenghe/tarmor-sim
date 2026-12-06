@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22><rect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%232E6FD8%22/><text x=%228%22 y=%2212%22 font-size=%2211%22 text-anchor=%22middle%22 fill=%22white%22 font-family=%22sans-serif%22 font-weight=%22bold%22>T</text></svg>">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ammo vs Armor Matrix — Tarmor Sim</title>
+  <meta name="description" content="Every Tarkov round's penetration chance against armor classes 1–6 at full durability. Click a row to open it in the Tarmor Sim.">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body class="matrix-page">
+
+<svg style="display:none" aria-hidden="true">
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M2.5 12h19M12 2.5c2.6 2.7 4 6.3 4 9.5s-1.4 6.8-4 9.5c-2.6-2.7-4-6.3-4-9.5s1.4-6.8 4-9.5z" stroke="currentColor" stroke-width="1.6"/></symbol>
+</svg>
+
+<header class="topbar">
+  <div class="brand">
+    <h1 class="brand-name">Tarmor Sim</h1>
+    <span class="brand-sub" id="matrixSub">Ammo vs Armor Matrix</span>
+  </div>
+  <div class="topbar-right">
+    <span class="lang-wrap" title="Language">
+      <svg class="ic"><use href="#i-globe"/></svg>
+      <select class="lang" id="langSel" aria-label="Language">
+        <option value="cs">Čeština</option><option value="de">Deutsch</option>
+        <option value="en" selected>English</option><option value="es">Español</option>
+        <option value="fr">Français</option><option value="hu">Magyar</option>
+        <option value="id">Indonesia</option><option value="it">Italiano</option>
+        <option value="ja">日本語</option><option value="ko">한국어</option>
+        <option value="pl">Polski</option><option value="pt">Português</option>
+        <option value="ro">Română</option><option value="ru">Русский</option>
+        <option value="sk">Slovenčina</option><option value="th">ไทย</option>
+        <option value="tr">Türkçe</option><option value="vn">Tiếng Việt</option>
+        <option value="zh">中文</option>
+      </select>
+    </span>
+    <a class="btn" href="index.html" id="btnSim">Simulator</a>
+  </div>
+</header>
+
+<main class="matrix-main">
+  <div class="matrix-controls">
+    <input class="input" id="mxSearch" type="search" placeholder="Search ammo…" aria-label="Search ammo">
+    <select class="input matrix-sort" id="mxSort" aria-label="Sort">
+      <option value="pen">Penetration ↓</option>
+      <option value="dmg">Damage ↓</option>
+      <option value="name">Name A–Z</option>
+      <option value="best6">Best vs class 6</option>
+      <option value="best4">Best vs class 4</option>
+    </select>
+    <span class="matrix-count" id="mxCount"></span>
+  </div>
+  <div class="chips" id="mxCalChips" role="group" aria-label="Caliber filter"></div>
+  <div class="matrix-note is-hidden" id="mxNote"></div>
+  <div class="matrix-scroll" id="mxScroll">
+    <table class="matrix-table" id="mxTable">
+      <thead>
+        <tr>
+          <th>Ammo</th><th>Pen</th><th>Dmg</th>
+          <th>Cl. 1</th><th>Cl. 2</th><th>Cl. 3</th><th>Cl. 4</th><th>Cl. 5</th><th>Cl. 6</th>
+        </tr>
+      </thead>
+      <tbody id="mxBody">
+        <tr><td colspan="9" class="dim" id="mxLoading">Loading ammo data…</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="dim matrix-foot" id="mxFoot">Penetration chance at full durability, from the simulator's own formula. Click a row to open that round in the simulator.</p>
+</main>
+
+<script type="module" src="./app/matrix.js"></script>
+</body>
+</html>

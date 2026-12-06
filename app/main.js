@@ -1,7 +1,7 @@
 // Boot, state, persistence, shot flow, pointer handling.
 import { t } from './i18n.js';
 import { state as data, loadCoreData, loadLocale, itemName, itemShortName,
-  preloadIcons, armorClassOf } from './data.js';
+  preloadIcons, armorClassOf, AMMO_PARENT } from './data.js';
 import { SLOT_IDS, PRESETS, makeNode, serializeNode, restoreNode,
   flattenComponents, layersForHit as layersForHitFn, repairAll } from './loadout.js';
 import { simulateShot, applyDamage, freshHealth, isDead, gn, hn, DEFAULT_BALLISTICS } from './sim.js';
@@ -72,6 +72,21 @@ function b64urlDecode(str) {
 
 function restoreState() {
   const params = new URLSearchParams(location.search);
+  const amParam = params.get('am');
+  // Standalone ?am=<tpl> (e.g. from the matrix): open the sim with that ammo
+  // selected. Validated as an ammo template; applied after the saved state so
+  // it wins over localStorage, then persisted and stripped from the URL so a
+  // later reload doesn't resurrect a stale choice. (The ?lo= share branch
+  // above already handles am itself and is left untouched.)
+  const applyAmParam = () => {
+    if (amParam && data.items[amParam]?._parent === AMMO_PARENT) {
+      ctx.state.ammoTpl = amParam;
+      history.replaceState(null, '', location.pathname);
+      save();
+      return true;
+    }
+    return false;
+  };
   const lo = params.get('lo');
   if (lo) {
     try {
@@ -106,6 +121,7 @@ function restoreState() {
       }
     }
     history.replaceState(null, '', location.pathname);
+    applyAmParam();
     return;
   }
   try {
@@ -124,6 +140,7 @@ function restoreState() {
       if (saved.colorMode === 'protection') ctx.state.colorMode = 'class';
       for (const id of SLOT_IDS) ctx.loadout[id] = restoreNode(saved.loadout?.[id]);
       if (saved.ammoTpl && data.items[saved.ammoTpl]) ctx.state.ammoTpl = saved.ammoTpl;
+      applyAmParam();
       return;
     }
   } catch (e) { /* ignore */ }
@@ -133,6 +150,7 @@ function restoreState() {
     const code = String(l).slice(0, 2).toLowerCase();
     if (LANGS.includes(code)) { ctx.state.lang = code; break; }
   }
+  applyAmParam();
 }
 
 // ---------- armor derivation ----------

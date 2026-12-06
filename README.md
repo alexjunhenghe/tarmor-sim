@@ -6,7 +6,9 @@ inserts); pick ammo; watch per-layer penetration resolution, HP and durability.
 
 Tarkov armor penetration simulator built on public game data and ballistics
 math, with all application code, CSS, HTML structure and UI copy written
-fresh here.
+fresh here. Includes an Ammo vs Armor Matrix (`matrix.html`): every round's
+penetration chance vs armor classes 1–6 at full durability, using the
+simulator's own formula — click a row to open that round in the simulator.
 
 ## Run locally
 

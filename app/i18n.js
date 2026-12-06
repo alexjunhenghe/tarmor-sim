@@ -126,6 +126,17 @@ export const STR = {
   'help.datasrc': 'Data source',
   'help.disc': 'Game content and materials are trademarks and copyrights of Battlestate Games and its licensors. All rights reserved.',
   'legend.none': 'unprotected', 'legend.cls': 'cl.', 'legend.plate': 'plate',
+  'matrix.title': 'Ammo vs Armor Matrix',
+  'matrix.search': 'Search ammo…', 'matrix.all': 'All calibers',
+  'matrix.ammo': 'Ammo', 'matrix.pen': 'Pen', 'matrix.dmg': 'Dmg',
+  'matrix.rounds': 'rounds',
+  'matrix.sortPen': 'Penetration ↓', 'matrix.sortDmg': 'Damage ↓',
+  'matrix.sortName': 'Name A–Z', 'matrix.sortBest6': 'Best vs class 6',
+  'matrix.sortBest4': 'Best vs class 4',
+  'matrix.simulator': 'Simulator',
+  'matrix.openSim': 'Open in simulator',
+  'matrix.iconsDown': 'Ammo icons unavailable — showing all rounds',
+  'matrix.foot': 'Penetration chance at full durability, from the simulator\u2019s own formula. Click a row to open that round in the simulator.',
 };
 
 export function t(key) { return STR[key] ?? key; }

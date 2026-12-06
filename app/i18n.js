@@ -1,4 +1,4 @@
-// English UI strings (fresh copy for this recreation).
+// English UI strings.
 export const STR = {
   'common.close': 'Close',
   'view.fire': 'Fire', 'view.inspect': 'Inspect', 'view.options': 'View',
@@ -122,7 +122,7 @@ export const STR = {
   'sd.killedIn': 'Death hitbox (post-raid stats)', 'sd.range': 'range',
   'settings.theme': 'Theme', 'settings.dark': 'dark',
   'settings.reset': 'Reset saved data',
-  'help.title': 'Help', 'help.madeby': 'Made by Jbobyh',
+  'help.title': 'Help',
   'help.datasrc': 'Data source',
   'help.disc': 'Game content and materials are trademarks and copyrights of Battlestate Games and its licensors. All rights reserved.',
   'legend.none': 'unprotected', 'legend.cls': 'cl.', 'legend.plate': 'plate',

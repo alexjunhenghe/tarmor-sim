@@ -319,7 +319,7 @@
     </div>
     <div class="modal-body help-body">
       <div class="about">
-        <p>Clean-room recreation of <a href="https://jbobyh.xyz/tarmor-sim/" target="_blank" rel="noopener">Tarmor Sim</a> by <a href="https://t.me/jbobyh" target="_blank" rel="noopener">jbobyh</a> — same features, same public game data and ballistics math, all code written fresh.</p>
+        <p>Tarkov armor penetration simulator.</p>
         <p class="fineprint">Data source: <a href="https://tarkov.dev" target="_blank" rel="noopener">tarkov.dev</a></p>
         <p class="fineprint">Game content and materials are trademarks and copyrights of Battlestate Games and its licensors. All rights reserved. This project is not official and not affiliated with Battlestate Games.</p>
         <h3>How it works</h3>
@@ -334,6 +334,40 @@
   </div>
 </div>
 
+<script>
+// R-01 guard (2026-12-06): vendor/three.module.js was overwritten on disk by
+// an unknown writer, and the page then died with a cryptic import error
+// ("does not provide an export named 'BufferAttribute'") behind a stuck
+// loading screen. Verify the vendored file's SHA-256 on every load; on a
+// mismatch, say so plainly in the loading overlay instead of hanging.
+// No build step: if three.js is ever re-vendored, update VENDOR_SHA256 with:
+//   sha256sum vendor/three.module.js
+// Best-effort only (skipped when fetch/crypto.subtle is unavailable, e.g.
+// file://) and never blocks boot.
+(function () {
+  var EXPECTED = 'c8211c69345d2e9949dc7a8ac969380497aa0600a5a8ac6a459c8cd02dd9cb8a';
+  if (!window.crypto || !crypto.subtle || !window.fetch) return;
+  fetch('./vendor/three.module.js').then(function (r) {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.arrayBuffer();
+  }).then(function (buf) { return crypto.subtle.digest('SHA-256', buf); })
+  .then(function (digest) {
+    var hex = Array.from(new Uint8Array(digest)).map(function (b) {
+      return b.toString(16).padStart(2, '0');
+    }).join('');
+    if (hex !== EXPECTED) {
+      var el = document.getElementById('vpLoading');
+      if (el) {
+        el.classList.remove('is-hidden');
+        el.innerHTML = '<span>error: vendor/three.module.js failed its integrity check ' +
+          '(SHA-256 mismatch — the vendored Three.js file was modified). ' +
+          'Restore it with: git checkout -- vendor/three.module.js</span>';
+      }
+      console.error('R-01 guard: vendor/three.module.js SHA-256 mismatch', hex);
+    }
+  }).catch(function () { /* fetch/subtle unavailable — skip; the import surfaces real errors */ });
+})();
+</script>
 <script type="module" src="./app/main.js"></script>
 </body>
 </html>

@@ -21,28 +21,62 @@ export function angleBetweenDeg(a, b) {
   return Math.acos(clamp(vDot(vNorm(a), vNorm(b)), -1, 1)) * 180 / Math.PI;
 }
 
-// ---- drag table (Mach -> Cd), 79 entries ----
+// ---- built-in ballistics defaults (SPEC App. A) ----
+// Used when data/ballistics.json fails to load, so boot never bricks on a null
+// ballistics object (R-02). Values are verbatim from SPEC Appendix A.
+export const DEFAULT_BALLISTICS = {
+  degradation: 0.5,
+  bluntSoftMod: 0.6,
+  classRes: [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100],
+  materials: {
+    Aluminium: 0.45, Aramid: 0.1875, ArmoredSteel: 0.525, Ceramic: 0.6,
+    Combined: 0.375, Glass: 0.6, Titan: 0.4125, UHMWPE: 0.3375,
+  },
+  health: {
+    Chest: { max: 85, overRecv: 0.7 }, Head: { max: 35, overRecv: 0.7 },
+    LeftArm: { max: 60, overRecv: 0.7 }, LeftLeg: { max: 65, overRecv: 0.7 },
+    RightArm: { max: 60, overRecv: 0.7 }, RightLeg: { max: 65, overRecv: 0.7 },
+    Stomach: { max: 70, overRecv: 0.7 },
+  },
+  overdamage: {
+    Chest: 1, Head: 1, LeftArm: 0.7, LeftLeg: 1, RightArm: 0.7, RightLeg: 1, Stomach: 1.5,
+  },
+};
+// Resolve a possibly-null ballistics object to the built-in defaults.
+export const balOrDefault = (bal) => bal || DEFAULT_BALLISTICS;
+
+// ---- drag table (Mach -> Cd), 79 [Mach, Cd] pairs (bundle gr()) ----
+// Mach column is NOT uniformly spaced: it skips 0.65 and steps 0.10 above 2.50,
+// so interpolation must be on the Mach axis (R-04), not on the table index.
 export const DRAG_TABLE = [
-  0.2629, 0.2558, 0.2487, 0.2413, 0.2344, 0.2278, 0.2214, 0.2155, 0.2104, 0.2061,
-  0.2032, 0.2020, 0.2034, 0.2165, 0.2230, 0.2313, 0.2417, 0.2546, 0.2706, 0.2901,
-  0.3136, 0.3415, 0.3734, 0.4084, 0.4448, 0.4805, 0.5136, 0.5427, 0.5677, 0.5883,
-  0.6053, 0.6191, 0.6393, 0.6518, 0.6589, 0.6621, 0.6625, 0.6607, 0.6573, 0.6528,
-  0.6474, 0.6413, 0.6347, 0.6280, 0.6210, 0.6141, 0.6072, 0.6003, 0.5934, 0.5867,
-  0.5804, 0.5743, 0.5685, 0.5630, 0.5577, 0.5527, 0.5481, 0.5438, 0.5397, 0.5325,
-  0.5264, 0.5211, 0.5168, 0.5133, 0.5105, 0.5084, 0.5067, 0.5054, 0.5040, 0.5030,
-  0.5022, 0.5016, 0.5010, 0.5006, 0.4998, 0.4995, 0.4992, 0.4990, 0.4988,
+  [0, 0.2629], [0.05, 0.2558], [0.10, 0.2487], [0.15, 0.2413], [0.20, 0.2344],
+  [0.25, 0.2278], [0.30, 0.2214], [0.35, 0.2155], [0.40, 0.2104], [0.45, 0.2061],
+  [0.50, 0.2032], [0.55, 0.2020], [0.60, 0.2034], [0.70, 0.2165], [0.725, 0.2230],
+  [0.75, 0.2313], [0.775, 0.2417], [0.80, 0.2546], [0.825, 0.2706], [0.85, 0.2901],
+  [0.875, 0.3136], [0.90, 0.3415], [0.925, 0.3734], [0.95, 0.4084], [0.975, 0.4448],
+  [1.00, 0.4805], [1.025, 0.5136], [1.05, 0.5427], [1.075, 0.5677], [1.10, 0.5883],
+  [1.125, 0.6053], [1.15, 0.6191], [1.20, 0.6393], [1.25, 0.6518], [1.30, 0.6589],
+  [1.35, 0.6621], [1.40, 0.6625], [1.45, 0.6607], [1.50, 0.6573], [1.55, 0.6528],
+  [1.60, 0.6474], [1.65, 0.6413], [1.70, 0.6347], [1.75, 0.6280], [1.80, 0.6210],
+  [1.85, 0.6141], [1.90, 0.6072], [1.95, 0.6003], [2.00, 0.5934], [2.05, 0.5867],
+  [2.10, 0.5804], [2.15, 0.5743], [2.20, 0.5685], [2.25, 0.5630], [2.30, 0.5577],
+  [2.35, 0.5527], [2.40, 0.5481], [2.45, 0.5438], [2.50, 0.5397], [2.60, 0.5325],
+  [2.70, 0.5264], [2.80, 0.5211], [2.90, 0.5168], [3.00, 0.5133], [3.10, 0.5105],
+  [3.20, 0.5084], [3.30, 0.5067], [3.40, 0.5054], [3.50, 0.5040], [3.60, 0.5030],
+  [3.70, 0.5022], [3.80, 0.5016], [3.90, 0.5010], [4.00, 0.5006], [4.20, 0.4998],
+  [4.40, 0.4995], [4.60, 0.4992], [4.80, 0.4990], [5.00, 0.4988],
 ];
 export function dragCoefficient(speed) {
   const t = Math.floor(speed / 343 / 0.05);
   if (t <= 0) return 0;
-  if (t >= DRAG_TABLE.length) return 0.4988;
-  const a = DRAG_TABLE[t - 1], b = DRAG_TABLE[t];
-  const frac = speed / 343 / 0.05 - Math.floor(speed / 343 / 0.05);
-  return a + (b - a) * frac;
+  if (t > DRAG_TABLE.length - 1) return DRAG_TABLE[DRAG_TABLE.length - 1][1];
+  const n = DRAG_TABLE[t - 1][0] * 343, r = DRAG_TABLE[t][0] * 343, i = DRAG_TABLE[t - 1][1];
+  return (DRAG_TABLE[t][1] - i) / (r - n) * (speed - n) + i;
 }
 
 // ---- hn / gn / ricochet / random pen ----
 export function hn(bal, dur, maxDur, armorClass, pen) {
+  bal = balOrDefault(bal);
   const a = maxDur > 0 ? (dur / maxDur) * 100 : 0;
   const o = bal.classRes[armorClass] ?? 0;
   const RR = (121 - 5000 / (45 + 2 * a)) * o * 0.01;
@@ -66,7 +100,9 @@ export function classPenChance(bal, cls, pen) {
 export function ricochetChance(params, angleDeg) {
   const { x, y, z } = params || { x: 0, y: 0, z: 0 };
   if (!(x > 0) || !(angleDeg > z)) return 0;
-  return lerp(x, y, (angleDeg - z) / (90 - z));
+  // Bundle _n(): lerp(x, y, (90 - angle) / (90 - z)) — grazing (angle -> 90)
+  // is the HIGHEST chance, not the lowest (R-05). Unclamped: angle > 90 can exceed 1.
+  return lerp(x, y, (90 - angleDeg) / (90 - z));
 }
 
 export function rollPen(ammoProps, randomPen, rand) {
@@ -127,7 +163,9 @@ export class Trajectory {
   step() {
     const last = this.samples[this.samples.length - 1];
     const speed = vLen(last.vel);
-    const Cd = dragCoefficient(speed);
+    // Bundle yr(): accel uses Cd * bulletBC (R-03) — drag without the
+    // ballistic-coefficient factor was 1/bulletBC too strong.
+    const Cd = dragCoefficient(speed) * this.bulletBC;
     const accelFactor = speed > 0 ? this.slowdown * (-Cd) * speed * speed / this.massKgX2 / speed : 0;
     const accel = vAdd(GRAV, vScale(last.vel, accelFactor));
     const newPos = vAdd(vAdd(last.pos, vScale(last.vel, DT)), vScale(accel, 0.00005));
@@ -195,15 +233,18 @@ export function applyFirstLayerCF(bal, child, layers, hit) {
 
 // ---- body-damage walk (c) ----
 export function bodyDamageWalk(bal, bullet, layers, hit, result) {
+  bal = balOrDefault(bal);
   let r = bullet.damage;
   let i = bullet.armorDamage;
   let a = bullet.pen;
-  if (layers.length === 0) {
-    result.bodyDamage = bullet.damage;
-    return;
-  }
+  // Bundle c(): the forward/AVOID check comes FIRST — exit and AVOID hits deal
+  // 0 even when there are no layers (R-07). The no-layers case is second.
   if (!hit.isForward || result.avoid) {
     result.bodyDamage = 0;
+    return;
+  }
+  if (layers.length === 0) {
+    result.bodyDamage = bullet.damage;
     return;
   }
   let blocked = false, deflected = false;
@@ -409,6 +450,7 @@ function layerName(layer) {
 
 // ---- HP application (Fn) ----
 export function applyDamage(bal, health, part, damage) {
+  bal = balOrDefault(bal);
   const out = { part, dealt: 0, over: 0, spread: [], destroyed: [], dead: false };
   const cur = health[part] ? health[part].cur : 0;
   if (!health[part] || damage <= 0) {
@@ -440,6 +482,7 @@ export function isDead(health) {
 }
 
 export function freshHealth(bal, overrides = {}) {
+  bal = balOrDefault(bal);
   const h = {};
   for (const [part, v] of Object.entries(bal.health)) {
     const max = overrides[part] ?? v.max;
@@ -455,7 +498,10 @@ export function segmentHit(start, end, dir, segLen, raycastSegment, bullet) {
   const blockedByAncestor = (hit) => {
     let cur = bullet.parent;
     while (cur) {
-      if (cur.hitKey && cur.hitKey === hit.key && cur.hitUid === hit.uid) return true;
+      // Bundle Nr(): block when an ancestor hit the same collider group (key)
+      // but a DIFFERENT sub-mesh (uid) — re-hitting the exact mesh is allowed
+      // (R-06). Ours had === on uid, which inverted the rule.
+      if (cur.hitKey && cur.hitKey === hit.key && hit.uid !== cur.hitUid) return true;
       cur = cur.parent;
     }
     return false;

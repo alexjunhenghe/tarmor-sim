@@ -4,7 +4,7 @@ import { state as data, loadCoreData, loadLocale, itemName, itemShortName,
   preloadIcons, armorClassOf } from './data.js';
 import { SLOT_IDS, PRESETS, makeNode, serializeNode, restoreNode,
   flattenComponents, layersForHit as layersForHitFn, repairAll } from './loadout.js';
-import { simulateShot, applyDamage, freshHealth, isDead, gn, hn } from './sim.js';
+import { simulateShot, applyDamage, freshHealth, isDead, gn, hn, DEFAULT_BALLISTICS } from './sim.js';
 import { Viewer } from './viewer.js';
 import * as ui from './ui.js';
 import { shotDetailsHtml } from './details.js';
@@ -657,7 +657,14 @@ async function boot() {
   ui.wireModals();
   $('vpLoading').classList.remove('is-hidden');
   await loadCoreData();
-  ctx.state.bal = data.ballistics;
+  // R-02: a ballistics.json failure must not brick the app — fall back to the
+  // built-in defaults (SPEC App. A) and warn non-fatally instead of crashing
+  // in freshHealth on a null ballistics object.
+  if (!data.ballistics) {
+    console.warn('ballistics.json failed to load — using built-in defaults');
+    ui.toast('Ballistics data failed to load — using built-in defaults');
+  }
+  ctx.state.bal = data.ballistics || DEFAULT_BALLISTICS;
   loadUiPrefs();
   restoreState();
   await loadLocale(ctx.state.lang);

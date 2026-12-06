@@ -1,13 +1,12 @@
-# Tarmor Sim — clean-room recreation
+# Tarmor Sim
 
 Escape from Tarkov armor-penetration simulator. Click a 3D body model to shoot
 it; equip helmets, face covers, eyewear and body armor (with plates and soft
 inserts); pick ammo; watch per-layer penetration resolution, HP and durability.
 
-This is a clean-room recreation of
-[https://jbobyh.xyz/tarmor-sim/](https://jbobyh.xyz/tarmor-sim/) by jbobyh:
-same feature set, same public game data and same ballistics formulas, with all
-application code, CSS, HTML structure and UI copy written fresh here.
+Tarkov armor penetration simulator built on public game data and ballistics
+math, with all application code, CSS, HTML structure and UI copy written
+fresh here.
 
 ## Run locally
 

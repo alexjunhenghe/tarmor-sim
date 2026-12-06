@@ -690,7 +690,7 @@ export function probeHtml(ctx, hit, angleDeg, rangeText) {
     const p = l.ricochet || { x: 0, y: 0, z: 0 };
     if (p.x > 0 && angleDeg > p.z) {
       anyRico = true;
-      rico *= (1 - lerp(p.x, p.y, (angleDeg - p.z) / (90 - p.z)));
+      rico *= (1 - lerp(p.x, p.y, (90 - angleDeg) / (90 - p.z)));
     }
   }
   if (anyRico) html += ` · ${t('pt.rico')} ${Math.round((1 - rico) * 100)}%`;

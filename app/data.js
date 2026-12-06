@@ -88,7 +88,9 @@ export async function loadCoreData() {
   state.zoneMap = zoneMap;
   state.propDocs = propDocs;
   state.propDocsEn = propDocsEn;
-  buildAmmoList();
+  // NOTE (R-08): do NOT buildAmmoList() here — itemName() needs state.locale,
+  // which loadLocale() fills afterwards. buildAmmoList() runs at the end of
+  // loadLocale() instead, so names are localized and rebuild on language change.
 }
 
 export async function loadLocale(lang) {
@@ -99,6 +101,11 @@ export async function loadLocale(lang) {
   state.locale = { ...en, ...cur };
   state.localeLang = lang;
   applyDoNotUseFilter();
+  // R-08: build (or rebuild) the ammo list now that locale names are loaded,
+  // so rows show localized display names instead of raw _props.Name. Runs on
+  // every language change; guarded because loadLocale() is also the first
+  // thing that needs items, and items arrive via loadCoreData().
+  if (Object.keys(state.items).length) buildAmmoList();
 }
 
 export function locName(id, field = 'Name') {
